@@ -1,7 +1,8 @@
 # misc — RTL8852BU WiFi/BT driver sources
 
-Build inputs for the prebuilt modules shipped in each `versions/<ver>/modules/`.
-Organised by what they're for:
+Build inputs for the prebuilt modules shipped in each `versions/<ver>/modules/`; JetPack 7.2.2
+builds `8852bu.ko` from `5.1.6-6.2.2/`'s source and `7.2/`'s patch at image build time
+(`versions/7.2.2/patches/50-rootfs-wifi-bt.sh`). Organised by what they're for:
 
 ```
 misc/
