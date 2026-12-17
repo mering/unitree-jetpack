@@ -102,13 +102,17 @@ load_version() {
 # backup/restore are version-agnostic device ops; they only borrow a recovery initrd.
 # Pick a version to borrow it from: any already-built BSP (highest version), else the
 # highest version dir (ensure_bsp will then build it).
+# Versions whose backup_restore tooling can't handle the NVMe set BACKUP_RESTORE="no".
+backup_restore_capable() { ! grep -qx 'BACKUP_RESTORE="no"' "$VERSIONS/$1/version.env" 2>/dev/null; }
 recovery_jp() {
-    local built="" v
+    local built="" any="" v
     for v in $(list_versions); do
+        backup_restore_capable "$v" || continue
+        any="$any $v"
         [ -f "$HERE/bsp/$v/Linux_for_Tegra/$INIT_MARKER" ] && built="$built $v"
     done
-    if [ -n "$built" ]; then printf '%s\n' $built        | sort -V | tail -1
-    else                     printf '%s\n' $(list_versions) | sort -V | tail -1; fi
+    if [ -n "$built" ]; then printf '%s\n' $built | sort -V | tail -1
+    else                     printf '%s\n' $any   | sort -V | tail -1; fi
 }
 
 # --- resolve the JetPack version for this command --------------------------------
@@ -127,6 +131,7 @@ case "$CMD" in
         JP_GIVEN=0; [ -n "$JP" ] && JP_GIVEN=1   # did the user force -j? (restore auto-matches if not)
         [ -n "$JP" ] || JP="$(recovery_jp)"
         [ -n "$JP" ] || die "no versions/ found"
+        backup_restore_capable "$JP" || die "JetPack $JP's backup/restore tooling can't handle the NVMe; use another version"
         load_version "$JP"
         log "backup/restore via the JetPack $JP recovery initrd (L4T ${L4T_VER})"
         ;;
@@ -368,6 +373,7 @@ restore_jp_for() {
     [ -f "$map" ] || return 0
     if grep -qE ',gpt_[12],' "$map"; then want=35; else want=36; fi   # 36 = "R36 or newer"
     for v in $(list_versions); do
+        backup_restore_capable "$v" || continue
         maj="$(grep -E '^L4T_VER=' "$VERSIONS/$v/version.env" 2>/dev/null | cut -d'"' -f2)"; maj="${maj%%.*}"
         [ -n "$maj" ] || continue
         { [ "$want" = 35 ] && [ "$maj" = 35 ]; } || { [ "$want" = 36 ] && [ "$maj" -ge 36 ]; } || continue

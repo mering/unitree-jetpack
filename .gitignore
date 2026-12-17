@@ -22,3 +22,6 @@ upks/
 
 # container.sh's host lock
 /.container.lock
+
+# Unitree's factory DTB and extlinux.conf, taken from a factory SSD (versions/5.1.1/README.md)
+/versions/5.1.1/factory/
