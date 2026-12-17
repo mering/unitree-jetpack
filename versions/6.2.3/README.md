@@ -21,7 +21,7 @@ and you see the whole patch set. They're sourced with `version.env`, `$LFT` (the
 
 | step | what it changes |
 |--|--|
-| `10-install-carrier-dtb.sh` | BSP — patch NVIDIA's kernel DTB(s) for the carrier's USB wiring (recovery RNDIS + host ports) and stamp a board-version |
+| `10-install-carrier-dtb.sh` | BSP — patch NVIDIA's kernel DTB(s) for the carrier's USB wiring (recovery RNDIS + host ports), stamp a board-version, and set the RTC order and camera mux as in Unitree's factory DTB |
 | `20-mb2-eeprom-fix.sh` | BSP — MB2 `cvb_eeprom_read_size -> 0x0` (carrier has no EEPROM); R36 ships 0x100, so this one applies |
 | `30-rootfs-user.sh` | rootfs — user `unitree` / hostname `ubuntu` / autologin, bypass oem-config |
 | `40-rootfs-static-ip.sh` | rootfs — NetworkManager keyfile: `192.168.123.164/24` on **`eth0`** |

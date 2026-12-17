@@ -35,7 +35,10 @@ the **G1 carrier** that's wrong:
 ## What the patched DTB does
 
 The carrier patch ([`versions/_lib/g1-usb-dtb.sh`](../versions/_lib/g1-usb-dtb.sh), run on
-NVIDIA's stock DTB by `10-install-carrier-dtb.sh`) rewires three things:
+NVIDIA's stock DTB by `10-install-carrier-dtb.sh`) rewires three things. Unitree's factory DTB
+(JetPack 5.1.1) pairs the ports the same way and enables `usb3-2` too, but sets `usb2-0` to host
+only, removes the `fusb301` USB-C controller and leaves the XUDC on `usb3-1`; the patch keeps
+`usb2-0` OTG, so the flashing USB-C works in device mode for USB flashing.
 
 1. **XUDC → `usb3-0`** (move it off the stock `usb3-1`) — so the G1's flashing USB-C is the
    device-mode/recovery port.
