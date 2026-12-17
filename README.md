@@ -23,6 +23,7 @@ the **Unitree G1 custom carrier** (Jetson Orin NX).
 
 | JetPack | L4T | Kernel | Ubuntu | WiFi | BT | Notes |
 |--|--|--|--|:--:|:--:|--|
+| [5.1.6](versions/5.1.6/) | 35.6.4 | 5.10.216-tegra | 20.04 | ✅ | ✅ | |
 | [5.1.8](versions/5.1.8/) | 35.7.0 | 5.10.216-tegra | 20.04 | ✅ | ✅ | |
 | [6.2.3](versions/6.2.3/) | 36.5.2 | 5.15.199-tegra | 22.04 | ✅ | ✅ | `--super` → **157 TOPS** |
 | [7.2.2](versions/7.2.2/) | 39.2.2 | 6.8.12-tegra   | 24.04 | ✅ | ✅ | `--super` → **157 TOPS** |
@@ -150,7 +151,7 @@ ports work, and where it lives in the device tree.
 and **take no version**. `clean` takes `-j` optionally.
 
 ```
--j, --jetpack <ver>     which JetPack to act on (7.2.2 | 6.2.3 | 5.1.8) — required for init/flash
+-j, --jetpack <ver>     which JetPack to act on (7.2.2 | 6.2.3 | 5.1.8 | 5.1.6) — required for init/flash
 init                    download + extract + patch a flash-ready BSP (into bsp/<ver>)
 flash [all|qspi]        flash the chosen JetPack; auto-runs init, rebuilds if assets changed
                           all = QSPI + NVMe rootfs (default); qspi = bootloader only
