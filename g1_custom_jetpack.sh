@@ -224,8 +224,19 @@ dl_verify() {  # $1 url  $2 dest — resumable download + 'is it really a tbz2?'
     [ "$(head -c3 "$dst")" = "BZh" ] || die "not a valid .tbz2 (error page?): $dst"
 }
 
+# Whether a build input of JetPack $1 is newer than its built BSP
+bsp_stale() {
+    [ -n "$(find "$VERSIONS/$1" "$VERSIONS/_lib" "$HERE/misc" "$HERE/ota-uploader" "$HERE/VERSION" -newer "$HERE/bsp/$1/Linux_for_Tegra/$INIT_MARKER" -print -quit 2>/dev/null)" ]
+}
+
 cmd_init() {
     need wget; need tar; need rsync
+    # Always from scratch: init overlays the rootfs, so files of an older build would stay behind
+    if [ -e "$BSP_PARENT" ]; then
+        log "removing the previous BSP tree: $BSP_PARENT"
+        rootfs_unmount
+        $SUDO rm -rf --one-file-system "$BSP_PARENT"
+    fi
     mkdir -p "$DOWNLOADS" "$BSP_PARENT"
     local bsp_tb="$DOWNLOADS/jetson_linux_r${L4T_VER}_aarch64.tbz2"
     local rfs_tb="$DOWNLOADS/sample_rootfs_r${L4T_VER}_aarch64.tbz2"
@@ -235,12 +246,8 @@ cmd_init() {
     dl_verify "$RFS_URL" "$rfs_tb"
 
     # 2. extract BSP + sample rootfs + apply_binaries
-    if [ ! -d "$LFT" ]; then
-        log "extracting BSP -> $LFT"
-        tar xf "$bsp_tb" -C "$BSP_PARENT"
-    else
-        warn "BSP already extracted at $LFT (reusing; 'clean bsp' to start fresh)"
-    fi
+    log "extracting BSP -> $LFT"
+    tar xf "$bsp_tb" -C "$BSP_PARENT"
     host_prereqs                    # NVIDIA's host packages (incl. qemu for apply_binaries)
     log "extracting sample rootfs"
     $SUDO tar xpf "$rfs_tb" -C "$LFT/rootfs/"
@@ -289,10 +296,8 @@ ensure_bsp() {
         log "no built BSP for JetPack $JP — running init first"
         cmd_init; return
     fi
-    if [ "${1:-}" = fresh ] && [ -n "$(find "$VDIR" -newer "$LFT/$INIT_MARKER" -print -quit 2>/dev/null)" ]; then
-        warn "versions/$JP changed since this BSP was built — rebuilding to pick up the changes"
-        rootfs_unmount
-        $SUDO rm -rf "$BSP_PARENT"
+    if [ "${1:-}" = fresh ] && bsp_stale "$JP"; then
+        warn "versions/$JP, versions/_lib, misc, ota-uploader or VERSION changed since this BSP was built — rebuilding"
         cmd_init; return
     fi
     log "using existing BSP: $LFT"
