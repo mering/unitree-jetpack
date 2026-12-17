@@ -1,15 +1,15 @@
 #!/usr/bin/env bash
-# Run `g1_custom_jetpack.sh [-j <ver>] init|clean ...` as root in an Ubuntu container, so
+# Run `g1_custom_jetpack.sh [-j <ver>] init|ota|clean ...` as root in an Ubuntu container, so
 # building needs no sudo on the host. flash/backup/restore/status need the USB device and an NFS
 # server and run on the host.
 #
-# NVIDIA's tools need root: apply_binaries creates device nodes in the rootfs, flash.sh builds
-# images through loop devices and mount. The container is not privileged:
+# NVIDIA's tools need root: apply_binaries creates device nodes in the rootfs, flash.sh and the
+# OTA generator build images through loop devices and mount. The container is not privileged:
 # on top of Docker's default capabilities (MKNOD, CHOWN, SYS_CHROOT, ...) it only gets
 # CAP_SYS_ADMIN (mount, loop setup), /dev/loop-control and access to loop block devices
 # (major 7). That guards against accidents, not against a malicious BSP. Loop devices belong to
 # the host kernel: a host lock allows one run at a time, and the exit trap detaches the loop
-# devices backed by files of the BSP it builds.
+# devices backed by files of the BSP it builds (for ota: of this repository).
 # bsp/ stays owned by root (the rootfs needs real ownership); remove it with `clean`.
 # The host's qemu-aarch64 binfmt handler must be registered with the F flag (Fedora's is).
 set -euo pipefail
@@ -27,8 +27,8 @@ for arg in "$@"; do
 done
 [ -n "$jp" ] || { echo "container.sh needs the JetPack version (-j <ver> or G1_JP)" >&2; exit 1; }
 case "$cmd" in
-    init|clean) ;;
-    *) echo "container.sh runs init and clean only, not '$cmd'" >&2; exit 1 ;;
+    init|ota|clean) ;;
+    *) echo "container.sh runs init, ota and clean only, not '$cmd'" >&2; exit 1 ;;
 esac
 
 exec 9>"$HERE/.container.lock"
@@ -36,7 +36,7 @@ flock -n 9 || { echo "another container.sh run is active" >&2; exit 1; }
 
 # R35 BSPs on Ubuntu 22.04; R39 on 24.04, whose GCC 13 cross compiler matches NVIDIA's kernel
 # (out-of-tree modules). Packages: the tools of NVIDIA's tools/l4t_flash_prerequisites.sh that
-# init uses, plus the patches'.
+# init and ota use, plus the patches'.
 case "$jp" in
     5.*) ubuntu=22.04 extra="cmake gcc-aarch64-linux-gnu make" ;;
     *)   ubuntu=24.04 extra="bc binutils-aarch64-linux-gnu bison cmake flex gcc-13-aarch64-linux-gnu libelf-dev libssl-dev make" ;;
@@ -64,7 +64,7 @@ cleanup() {
         grep -qxF "$dev" <<<"$preexisting" && continue
         case "$file" in "$DETACH_PREFIX"*) echo "detaching $dev ($file)"; losetup -d "$dev" || true ;; esac
     done
-    [ ! -d downloads ] || chown -R "$HOST_UID:$HOST_GID" downloads
+    for d in downloads ota; do [ ! -d "$d" ] || chown -R "$HOST_UID:$HOST_GID" "$d"; done
 }
 trap cleanup EXIT
 # As PID 1, bash only handles signals between commands: run the build in the background and
@@ -78,8 +78,10 @@ trap "kill -TERM 0 2>/dev/null || true; wait $child || true; exit 130" INT TERM
 wait "$child"
 '
 
-# init and clean only touch bsp/<jp>, so a flash from another BSP may run on the host meanwhile
-detach_prefix="$HERE/bsp/$jp/"
+# init and clean only touch bsp/<jp>, so a flash from another BSP may run on the host meanwhile.
+# The OTA generator also uses the base release's BSP: don't flash on the host during `ota`, whose
+# cleanup could detach the flash's loop devices.
+detach_prefix="$HERE/bsp/$jp/"; [ "$cmd" = ota ] && detach_prefix="$HERE/"
 
 tty=(); [ -t 0 ] && tty=(-t)
 # Docker's default AppArmor profile denies mount even with CAP_SYS_ADMIN

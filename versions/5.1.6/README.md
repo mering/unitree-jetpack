@@ -12,6 +12,14 @@ Select it with `-j 5.1.6`:
 After it boots: user **`unitree` / `123`**, hostname **`ubuntu`**, autologin, wired IP
 **`192.168.123.164`** on `eth0`, WiFi + BT up.
 
+It is also step 1 of the one-time OTA upgrade from Unitree's factory image (JetPack 5.1.1 /
+L4T 35.3.1) to JetPack 7.2.2, see [docs/ota-upgrade.md](../../docs/ota-upgrade.md): R39's OTA tools
+only accept R35.5 or R35.6 as a base.
+
+> **Orin NX modules with part-number version 305 or later** may carry a GigaDevice QSPI
+> (NVIDIA PCN214041), which R35.6.4 doesn't support; NVIDIA offers no overlay for it (only for
+> R35.3.1 to R35.6.0).
+
 ## Patches — every change in one place
 
 Every change made to the image (BSP and rootfs) is an individual, named file in
@@ -23,8 +31,10 @@ and you see the whole patch set. They're sourced with `version.env`, `$LFT` (the
 |--|--|
 | `10-install-carrier-dtb.sh` | BSP — patch NVIDIA's kernel DTB(s) for the carrier's USB wiring (recovery RNDIS + host ports), stamp a board-version, and set the RTC order and camera mux as in Unitree's factory DTB |
 | `20-mb2-eeprom-fix.sh` | BSP — MB2 `cvb_eeprom_read_size -> 0x0` (carrier has no EEPROM); already 0x0 on R35, so a no-op here |
+| `26-ota-tools.sh` | BSP — NVIDIA's OTA rootfs updater keeps the new `extlinux.conf`, with the device's `root=` ([docs/ota-upgrade.md](../../docs/ota-upgrade.md)) |
 | `30-rootfs-user.sh` | rootfs — user `unitree` / hostname `ubuntu` / autologin, bypass oem-config |
 | `40-rootfs-static-ip.sh` | rootfs — NetworkManager keyfile: `192.168.123.164/24` on **`eth0`** |
+| `45-rootfs-nvme-cli.sh` | rootfs — nvme-cli, which R39's OTA tools require in step 2 of the upgrade |
 | `50-rootfs-wifi-bt.sh` | rootfs — RTL8852BU WiFi+BT modules + firmware + overlay + `btusb_bak` |
 | `60-fix-nvrestore-bugs.sh` | BSP — fixes two R35 `nvrestore_partitions.sh` bugs (secondary GPT written to a nonexistent `/dev/gpt_2`; `conv=sparse` without pre-erase leaves the previous flash's bytes in zero regions) so a `restore` boots **regardless of what was flashed before** |
 | `70-rootfs-unitree-base.sh` | rootfs — fetch Unitree PC4 bootstrap from CDN; bake master_service + ota_pipe + unitree_patch 1.0.0.2 (SysV enabled) so the stack runs out-of-the-box |

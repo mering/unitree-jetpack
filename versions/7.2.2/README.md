@@ -32,6 +32,7 @@ Named files in [`patches/`](patches/), applied in filename order by `apply_patch
 | `10-install-carrier-dtb.sh` | BSP — patch NVIDIA's kernel DTB(s) for the carrier's USB wiring (recovery RNDIS + host ports), stamp a board-version, and set the RTC order and camera mux as in Unitree's factory DTB |
 | `20-mb2-eeprom-fix.sh` | BSP — MB2 `cvb_eeprom_read_size -> 0x0` (carrier has no EEPROM; R39 ships 0x100, so it applies) |
 | `25-recovery-no-dsa-hostkey.sh` | BSP — skip the DSA host key in the OTA recovery image (OpenSSH ≥ 10 hosts can't generate it) |
+| `26-ota-tools.sh` | BSP — NVIDIA's OTA rootfs updater keeps the new `extlinux.conf`, with the device's `root=` ([docs/ota-upgrade.md](../../docs/ota-upgrade.md)) |
 | `30-rootfs-user.sh` | rootfs — user `unitree` / hostname `ubuntu` / autologin, bypass oem-config |
 | `40-rootfs-static-ip.sh` | rootfs — NetworkManager keyfile: `192.168.123.164/24` on **`enP8p1s0`** |
 | `50-rootfs-wifi-bt.sh` | rootfs — build `8852bu.ko` (WiFi), install the `rtl8852bu_*` firmware (BT) from linux-firmware + overlay; depmod |

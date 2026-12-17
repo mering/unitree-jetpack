@@ -7,7 +7,7 @@
 #
 # JetPack version:
 #   -j, --jetpack <ver>   the JetPack to act on; each lives under versions/<ver>/.
-#                         REQUIRED for init/flash. Optional for clean (scopes to one
+#                         REQUIRED for init/flash/ota. Optional for clean (scopes to one
 #                         version, else all). Ignored by backup/restore/status — those
 #                         are device ops; backup/restore auto-pick a built BSP's initrd.
 #                         e.g.  -j 5.1.8   |   -j 6.2.3   (env: G1_JP=<ver>)
@@ -15,6 +15,9 @@
 # Commands:
 #   init                 download + extract + patch a flash-ready BSP into bsp/<ver>
 #   flash [all|qspi]     flash the chosen JetPack (auto-runs init; rebuilds if stale)
+#   ota <base> [bootloader-only]
+#                        build an image-based OTA payload to the chosen JetPack for
+#                        devices on release branch <base> (e.g. R35-3), into ota/
 #   backup  [name|dir]   back up every partition over the initrd, into a timestamped,
 #                        version-tagged folder under backups/ (auto-runs init)
 #   restore [name|dir]   restore a backup over the initrd (auto-runs init). With no
@@ -43,6 +46,7 @@
 #   downloads/<ver>/                       cached NVIDIA .tbz2 tarballs  (git-ignored)
 #   bsp/<ver>/Linux_for_Tegra              extracted + patched BSP       (git-ignored)
 #   backups/<ts>_jp<ver>_l4t<ver>/         partition dumps               (git-ignored)
+#   ota/jp<ver>-from-<base>[-bootloader]/  OTA payload + NVIDIA OTA tools (git-ignored)
 #
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -91,6 +95,7 @@ list_versions() {
 load_version() {
     JP="$1"; VDIR="$VERSIONS/$JP"
     [[ "$JP" != */* ]] && [ -f "$VDIR/version.env" ] || die "unknown JetPack '$JP' — available: $(list_versions). Use -j <ver>."
+    unset OTA_TOOLS_URL  # optional: a version switch (restore) must not inherit the previous one's
     # shellcheck source=/dev/null
     source "$VDIR/version.env"
     DOWNLOADS="$HERE/downloads/$JP"
@@ -117,11 +122,13 @@ recovery_jp() {
 
 # --- resolve the JetPack version for this command --------------------------------
 case "$CMD" in
-    init|flash)
+    init|flash|ota)
         [ -n "$JP" ] || die "'$CMD' needs a JetPack version: -j <ver>   (available: $(list_versions))"
         load_version "$JP"
         log "JetPack $JP — L4T ${L4T_VER}, kernel ${KVER}   [versions/$JP]"
-        if $SUPER; then
+        if $SUPER && [ "$CMD" = ota ]; then
+            die "--super is not available for ota: NVIDIA's OTA to the Super board config starts at R36.4"
+        elif $SUPER; then
             [ -n "${BOARD_CONF_SUPER:-}" ] || die "--super is not available for JetPack $JP (no BOARD_CONF_SUPER in version.env)"
             BOARD_CONF="$BOARD_CONF_SUPER"
             warn "SUPER mode: board config '$BOARD_CONF' (MAXN_SUPER + 40W) — confirm the carrier rail + cooling can supply it"
@@ -147,7 +154,7 @@ case "$CMD" in
     *)      die "unknown command: $CMD (try --help)" ;;
 esac
 
-if $SUPER && [ "$CMD" != flash ] && [ "$CMD" != init ]; then
+if $SUPER && [ "$CMD" != flash ] && [ "$CMD" != init ] && [ "$CMD" != ota ]; then
     warn "--super only affects 'flash' / 'init' — ignored for '$CMD'"
 fi
 
@@ -263,6 +270,13 @@ cmd_init() {
     log "extracting BSP -> $LFT"
     tar xf "$bsp_tb" -C "$BSP_PARENT"
     host_prereqs                    # NVIDIA's host packages (incl. qemu for apply_binaries)
+    # NVIDIA's OTA tools, over the BSP's partial copy, so the patches below see the final files
+    if [ -n "${OTA_TOOLS_URL:-}" ]; then
+        local ota_tb="$DOWNLOADS/$(basename "$OTA_TOOLS_URL")"
+        dl_verify "$OTA_TOOLS_URL" "$ota_tb"
+        log "extracting OTA tools"
+        tar xf "$ota_tb" -C "$BSP_PARENT"
+    fi
     log "extracting sample rootfs"
     $SUDO tar xpf "$rfs_tb" -C "$LFT/rootfs/"
     log "running apply_binaries.sh"
@@ -495,6 +509,50 @@ cmd_flash() {
     ok "flash '$what' complete"
 }
 
+# ================================================================== ota ==========
+# Build NVIDIA's image-based OTA payload to $JP for devices on release branch $1 (R<major>-<minor>
+# of /etc/nv_tegra_release). NVIDIA's generator needs the base release's BSP (BASE_BSP, for the
+# tools that run in the base recovery kernel) only for R35 bases: the built versions/<ver> of that
+# release, or this BSP for the same release.
+# "bootloader-only" (-b) builds the last step of an R35 -> R39 upgrade, which updates the
+# other bootloader chain to R39.
+cmd_ota() {
+    local base="${1:-}" mode="${2:-}"
+    [[ "$base" =~ ^R[0-9]+-[0-9]+$ ]] || die "ota needs the device's release branch, e.g. R35-3"
+    case "$mode" in ""|bootloader-only) ;; *) die "ota takes 'bootloader-only' or nothing after the base";; esac
+    [ -n "${OTA_TOOLS_URL:-}" ] || die "JetPack $JP has no OTA_TOOLS_URL in versions/$JP/version.env"
+    ensure_bsp fresh
+    local -a envs=() args=(--external-device nvme0n1)
+    if [ "$base" = "R$(cut -d. -f1-2 <<<"$L4T_VER" | tr . -)" ]; then
+        [ "${L4T_VER%%.*}" != 35 ] || envs=("BASE_BSP=$LFT")
+    elif [[ "$base" == R35-* ]]; then
+        local v base_jp=""
+        for v in $(list_versions); do
+            [ -f "$VERSIONS/$v/version.env" ] || continue
+            [ "R$(sed -n 's/^L4T_VER="\([0-9]*\.[0-9]*\)\..*"$/\1/p' "$VERSIONS/$v/version.env" | tr . -)" = "$base" ] &&
+                base_jp="$v"
+        done
+        [ -n "$base_jp" ] || die "no versions/<ver> of release $base, which NVIDIA's generator needs as BASE_BSP"
+        [ -f "$HERE/bsp/$base_jp/Linux_for_Tegra/$INIT_MARKER" ] ||
+            die "build the base BSP first: ./g1_custom_jetpack.sh -j $base_jp init"
+        ! bsp_stale "$base_jp" ||
+            die "the base BSP of JetPack $base_jp is older than its inputs, rebuild it: ./g1_custom_jetpack.sh -j $base_jp init"
+        log "base BSP: JetPack $base_jp"
+        envs=("BASE_BSP=$HERE/bsp/$base_jp/Linux_for_Tegra")
+    fi
+    local out="$HERE/ota/jp${JP}-from-${base}"
+    if [ "$mode" = bootloader-only ]; then args+=(-b); out="$out-bootloader"; fi
+    rootfs_unmount
+    log "building the OTA payload: JetPack $JP for $BOARD_CONF on $base ${mode:+($mode)}"
+    ( cd "$LFT" && $SUDO env "${envs[@]}" ./tools/ota_tools/version_upgrade/l4t_generate_ota_package.sh \
+        "${args[@]}" "$BOARD_CONF" "$base" ) || die "l4t_generate_ota_package.sh failed"
+    rm -rf "$out"; mkdir -p "$out"
+    cp "$LFT/bootloader/$BOARD_CONF/ota_payload_package.tar.gz" "$out/"
+    cp "$DOWNLOADS/$(basename "$OTA_TOOLS_URL")" "$out/"
+    ( cd "$out" && sha256sum ./*.tar.gz ./*.tbz2 > SHA256SUMS )
+    ok "OTA payload and tools in $out"
+}
+
 # ================================================================ status =========
 recovery_note() {
     warn "Board must be in RECOVERY (RCM) mode with the USB-C flashing cable connected."
@@ -576,6 +634,7 @@ cmd_clean() {
 case "$CMD" in
     init)     cmd_init ;;
     flash)    cmd_flash "${1:-all}" ;;
+    ota)      cmd_ota "${1:-}" "${2:-}" ;;
     backup)   cmd_backup "${1:-}" ;;
     restore)  cmd_restore "${1:-}" ;;
     status)   cmd_status ;;

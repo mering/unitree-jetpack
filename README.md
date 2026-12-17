@@ -92,7 +92,7 @@ the **rootfs** (login user, static IP, WiFi/BT).
 - Building the image also needs `device-tree-compiler` (carrier DTB patch), and for 7.2.2
   `gcc-aarch64-linux-gnu` 13 and `zstd` (WiFi driver); CycloneDDS needs `gcc-aarch64-linux-gnu` and
   `cmake`.
-- Optional, e.g. on non-Ubuntu hosts: `./container.sh -j <ver> init|clean` runs the build as root
+- Optional, e.g. on non-Ubuntu hosts: `./container.sh -j <ver> init|ota|clean` runs the build as root
   in an Ubuntu container (Docker) instead of with sudo on the host; `flash`, `backup`, `restore`
   and `status` still run on the host. See the header of [`container.sh`](container.sh).
 - The board's USB-C **flashing** port connected to the host. For `flash` / `backup` /
@@ -127,6 +127,11 @@ modules and bring up the **camera stream** — browse to `http://192.168.123.164
 follow **[docs/unitree-stack.md](docs/unitree-stack.md)**. The module `.upk` packages are
 **[available here](https://disk.yandex.com/d/hDJ2DQMlDnoB2g)**.
 
+## Upgrading robots from the factory image over SSH
+
+Robots on Unitree's factory JetPack 5.1.1 can be upgraded to 7.2.2 without opening them, in three
+OTA steps over 5.1.6: **[docs/ota-upgrade.md](docs/ota-upgrade.md)**.
+
 ## Recovery mode (RCM)
 
 `flash`, `backup`, and `restore` need the NX module in **bootROM recovery (APX)**. The
@@ -154,7 +159,7 @@ ports work, and where it lives in the device tree.
 
 ## Commands
 
-**`init` and `flash` require `-j <ver>`.** `backup`/`restore`/`status` are device operations
+**`init`, `flash` and `ota` require `-j <ver>`.** `backup`/`restore`/`status` are device operations
 and **take no version**. `clean` takes `-j` optionally.
 
 ```
@@ -162,6 +167,9 @@ and **take no version**. `clean` takes `-j` optionally.
 init                    download + extract + patch a flash-ready BSP (into bsp/<ver>)
 flash [all|qspi]        flash the chosen JetPack; auto-runs init, rebuilds if assets changed
                           all = QSPI + NVMe rootfs (default); qspi = bootloader only
+ota <base> [bootloader-only]
+                        OTA payload to the chosen JetPack for devices on release <base>
+                          (e.g. R35-3), into ota/; see docs/ota-upgrade.md
 backup  [name|dir]      dump every partition over the initrd; auto-runs init
 restore [name|dir]      restore a dump over the initrd; auto-runs init
 status                  show recovery state (APX bootROM / RNDIS initrd) — version-independent
@@ -218,7 +226,8 @@ flash was a different L4T generation).
 
 ```
 g1_custom_jetpack.sh        the main script (version-aware; -j selects the JetPack)
-container.sh                optional: runs init/clean in an Ubuntu container
+container.sh                optional: runs init/ota/clean in an Ubuntu container
+g1_ota_upgrade.sh           applies one OTA step to a robot over SSH (docs/ota-upgrade.md)
 versions/<ver>/
   version.env               version knobs — URLs, board conf, kernel version, user/IP
   patches/*.sh              every BSP + rootfs change, named, sourced in order
@@ -234,6 +243,7 @@ misc/                       RTL8852BU WiFi/BT driver sources (shared)
 downloads/<ver>/            cached NVIDIA tarballs            (git-ignored)
 bsp/<ver>/Linux_for_Tegra   extracted + patched BSP           (git-ignored)
 backups/<ts>_jp<ver>_l4t<ver>/   partition dumps (timestamped + tagged)  (git-ignored)
+ota/jp<ver>-from-<base>[-bootloader]/   OTA payloads + NVIDIA's OTA tools   (git-ignored)
 ```
 
 ## License

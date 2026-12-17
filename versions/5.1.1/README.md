@@ -5,9 +5,14 @@
 The release of Unitree's factory image, built like Unitree's factory boot firmware: NVIDIA's
 R35.3.1 with NVIDIA's Orin DRAM package and MB1/SC7 and XUSB overlays.
 
-To return a test robot to the factory state: `flash all`, then copy Unitree's DTB and
-`extlinux.conf` from `factory/` (git-ignored; taken from a factory SSD) to `/boot/dtb/` and
-`/boot/extlinux/`, keeping the flashed `extlinux.conf`'s `root=`.
+Two uses:
+
+- **OTA base BSP:** NVIDIA's R35 OTA generator needs the BSP of the device's release
+  (`BASE_BSP`) to build the first upgrade step.
+- **Test robots back to the factory state:** `flash all`, then copy Unitree's DTB and
+  `extlinux.conf` from `factory/` (git-ignored; taken from a factory SSD) to `/boot/dtb/` and
+  `/boot/extlinux/`, keeping the flashed `extlinux.conf`'s `root=`; see
+  [docs/ota-upgrade.md](../../docs/ota-upgrade.md#rehearsing-on-a-test-robot).
 
 > **Orin NX modules with part-number version 305 or later** may carry a GigaDevice QSPI
 > (NVIDIA PCN214041), which R35.3.1 doesn't support without NVIDIA's
