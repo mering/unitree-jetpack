@@ -91,6 +91,9 @@ the **rootfs** (login user, static IP, WiFi/BT).
 - Building the image also needs `device-tree-compiler` (carrier DTB patch), and for 7.2.2
   `gcc-aarch64-linux-gnu` 13 and `zstd` (WiFi driver); CycloneDDS needs `gcc-aarch64-linux-gnu` and
   `cmake`.
+- Optional, e.g. on non-Ubuntu hosts: `./container.sh -j <ver> init|clean` runs the build as root
+  in an Ubuntu container (Docker) instead of with sudo on the host; `flash`, `backup`, `restore`
+  and `status` still run on the host. See the header of [`container.sh`](container.sh).
 - The board's USB-C **flashing** port connected to the host. For `flash` / `backup` /
   `restore`, put the board in **recovery (RCM)** mode.
 
@@ -213,7 +216,8 @@ flash was a different L4T generation).
 ## Repo layout
 
 ```
-g1_custom_jetpack.sh        the one script (version-aware; -j selects the JetPack)
+g1_custom_jetpack.sh        the main script (version-aware; -j selects the JetPack)
+container.sh                optional: runs init/clean in an Ubuntu container
 versions/<ver>/
   version.env               version knobs — URLs, board conf, kernel version, user/IP
   patches/*.sh              every BSP + rootfs change, named, sourced in order

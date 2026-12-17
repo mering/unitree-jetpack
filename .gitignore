@@ -19,3 +19,6 @@ __pycache__/
 
 # local .upk staging (not distributed via the repo)
 upks/
+
+# container.sh's host lock
+/.container.lock

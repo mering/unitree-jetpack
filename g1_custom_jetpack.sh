@@ -160,6 +160,9 @@ host_prereqs() {
         command -v "$t" >/dev/null 2>&1 || [ -x "/usr/sbin/$t" ] || missing="$missing $t"
     done
     [ -z "$missing" ] && return 0
+    # container.sh: installing NVIDIA's prerequisites there would run update-binfmts against
+    # the host's binfmt_misc
+    [ -z "${G1_NO_HOST_INSTALL:-}" ] || die "missing host tools:$missing — add them to container.sh's image"
     local pre="$LFT/tools/l4t_flash_prerequisites.sh"
     [ -f "$pre" ] || die "missing host tools:$missing — install them: sudo apt-get install -y abootimg xmlstarlet nfs-kernel-server qemu-user-static"
     log "missing host tools:$missing — installing NVIDIA's host prerequisites for L4T $L4T_VER"
