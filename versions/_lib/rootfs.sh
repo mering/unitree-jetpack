@@ -25,10 +25,14 @@ in_image() {
     $SUDO cp -L /etc/resolv.conf "$rfs/etc/resolv.conf" 2>/dev/null || \
         printf 'nameserver 8.8.8.8\n' | $SUDO tee "$rfs/etc/resolv.conf" >/dev/null
 
+    # Recursive binds, so read-only and masked submounts (a container's /proc/sys,
+    # /proc/sysrq-trigger) stay in place; slaves, so nothing propagates back.
     local m
-    for m in proc sys dev dev/pts; do
+    for m in proc sys dev; do
         $SUDO mkdir -p "$rfs/$m"
-        mountpoint -q "$rfs/$m" || $SUDO mount --bind "/$m" "$rfs/$m"
+        mountpoint -q "$rfs/$m" && continue
+        $SUDO mount --rbind "/$m" "$rfs/$m"
+        $SUDO mount --make-rslave "$rfs/$m"
     done
 
     local rc=0
@@ -37,7 +41,10 @@ in_image() {
         PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
         "$@" || rc=$?
 
-    rootfs_unmount            # drop the binds before anything tars the rootfs
+    for m in dev sys proc; do  # drop the binds before anything tars the rootfs
+        ! mountpoint -q "$rfs/$m" || $SUDO umount -R "$rfs/$m" || true
+    done
+    rootfs_unmount            # anything else left behind
     $SUDO rm -f "$rfs/usr/bin/qemu-aarch64-static"
     return $rc
 }
