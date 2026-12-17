@@ -29,7 +29,7 @@ Named files in [`patches/`](patches/), applied in filename order by `apply_patch
 
 | step | what it changes |
 |--|--|
-| `10-install-carrier-dtb.sh` | BSP — drop the carrier-patched DTB `tegra234-p3768-0000+p3767-0000-nv.dtb` over the stock one (USB3 wiring → recovery RNDIS + host ports) |
+| `10-install-carrier-dtb.sh` | BSP — patch NVIDIA's kernel DTB(s) for the carrier's USB wiring (recovery RNDIS + host ports) and stamp a board-version |
 | `20-mb2-eeprom-fix.sh` | BSP — MB2 `cvb_eeprom_read_size -> 0x0` (carrier has no EEPROM; R39 ships 0x100, so it applies) |
 | `25-recovery-no-dsa-hostkey.sh` | BSP — skip the DSA host key in the OTA recovery image (OpenSSH ≥ 10 hosts can't generate it) |
 | `30-rootfs-user.sh` | rootfs — user `unitree` / hostname `ubuntu` / autologin, bypass oem-config |
@@ -41,9 +41,6 @@ Named files in [`patches/`](patches/), applied in filename order by `apply_patch
 ## Payload
 
 - `version.env` — URLs, board conf, kernel version, user/IP for this version
-- `dtb/` — carrier-patched kernel DTBs (USB3 wiring + board-version):
-  - `tegra234-p3768-0000+p3767-0000-nv.dtb` — standard
-  - `tegra234-p3768-0000+p3767-0000-nv-super.dtb` — Super (used by `--super`)
 - `modules/dkms/8852bu.ko` — WiFi, rebuilt for **6.8.12-1029-tegra** → `/lib/modules/<KVER>/updates/`
 - `firmware/` — `rtl8852bu_fw`, `rtl8852bu_config` (BT) → `/lib/firmware/`
 - `overlay/` — modprobe.d (8852bu opts + in-box BT blacklist) / modules-load.d

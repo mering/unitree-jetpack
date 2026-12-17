@@ -31,14 +31,14 @@
 #
 # EVERY change made to the image is a **named file** under versions/<ver>/patches/*.sh
 # (BSP and rootfs alike), sourced in sorted order by apply_patches — so opening that
-# folder shows the whole patch set at a glance. Patched DTBs are **distributed**
-# (versions/<ver>/dtb/), not generated.
+# folder shows the whole patch set at a glance. Shared helpers live in versions/_lib/.
 #
 # Layout:
 #   g1_custom_jetpack.sh                   this script (version-aware)
 #   versions/<ver>/version.env             URLs, board conf, kernel ver, user/IP
 #   versions/<ver>/patches/*.sh            every BSP + rootfs change (named, in order)
-#   versions/<ver>/{dtb,firmware,modules,overlay}   per-version payload
+#   versions/<ver>/{firmware,modules,overlay}   per-version payload
+#   versions/_lib/                         shared helpers (chroot, carrier USB DTB)
 #   misc/                                  WiFi/BT driver sources (shared)
 #   downloads/<ver>/                       cached NVIDIA .tbz2 tarballs  (git-ignored)
 #   bsp/<ver>/Linux_for_Tegra              extracted + patched BSP       (git-ignored)
@@ -236,6 +236,7 @@ bsp_stale() {
 
 cmd_init() {
     need wget; need tar; need rsync
+    need fdtput  # device-tree-compiler, for the carrier DTB patch
     # Always from scratch: init overlays the rootfs, so files of an older build would stay behind
     if [ -e "$BSP_PARENT" ]; then
         log "removing the previous BSP tree: $BSP_PARENT"

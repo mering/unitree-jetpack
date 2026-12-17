@@ -88,6 +88,7 @@ the **rootfs** (login user, static IP, WiFi/BT).
   are missing, runs the BSP's own `tools/l4t_flash_prerequisites.sh` (NVIDIA's full list
   for that L4T version). To install them up front instead:
   `sudo apt-get install -y abootimg xmlstarlet nfs-kernel-server qemu-user-static`.
+- Building the image also needs `device-tree-compiler` (carrier DTB patch).
 - The board's USB-C **flashing** port connected to the host. For `flash` / `backup` /
   `restore`, put the board in **recovery (RCM)** mode.
 
@@ -214,10 +215,10 @@ g1_custom_jetpack.sh        the one script (version-aware; -j selects the JetPac
 versions/<ver>/
   version.env               version knobs — URLs, board conf, kernel version, user/IP
   patches/*.sh              every BSP + rootfs change, named, sourced in order
-  dtb/                      carrier-patched kernel DTB        -> kernel/dtb + bootloader
   firmware/                 rtl8852bu_fw{,.bin}, _config{,.bin} -> /lib/firmware/
   modules/                  8852bu.ko (WiFi), rtk_btusb.ko (BT) -> /lib/modules/<KVER>/updates/
   overlay/                  rootfs overlay copied onto /  (modprobe.d: 8852bu opts + blacklist)
+versions/_lib/              shared helpers (chroot, carrier DTB patches)
 misc/                       RTL8852BU WiFi/BT driver sources (shared)
   deb/                      DKMS source packages (8852bu, rtk_btusb)
   5.1.6-6.2.2/              plain sources that build as-is on kernels <= ~6.3
